@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Semana 3 · Segmentación y recorrido del público</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080810;
+    --surface: #10101c;
+    --card: #18182a;
+    --accent1: #e63462;
+    --accent2: #00c8ff;
+    --accent3: #a259ff;
+    --accent4: #00e5a0;
+    --text: #f2f0ff;
+    --muted: #7a7898;
+    --border: rgba(255,255,255,0.07);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+  .deck { width:100vw; height:100vh; position:relative; }
+
+  .slide {
+    position:absolute; inset:0;
+    display:none; flex-direction:column;
+    justify-content:center; align-items:center;
+    padding: 3.5rem 5rem;
+    animation: fadeIn .45s ease forwards;
+    align-items: center !important;
+  }
+  .slide.active { display:flex; }
+  .slide-inner {
+    width: 100%;
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .agenda-grid, .three-cols, .persona-wrap, .niche-wrap, .seg-grid, .tools-grid, .errors-wrap, .ex-grid { margin: 0 auto; }
+  .slide-title, .slide-label { align-self: flex-start; width: 100%; max-width: 960px; margin-left: auto; margin-right: auto; }
+  @keyframes fadeIn {
+    from { opacity:0; transform:translateY(14px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  /* NAV */
+  .nav {
+    position:fixed; bottom:1.8rem; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:.8rem;
+    background:rgba(16,16,28,.92); backdrop-filter:blur(14px);
+    border:1px solid var(--border); border-radius:100px;
+    padding:.55rem 1.3rem; z-index:100;
+  }
+  .nav-btn {
+    background:none; border:none; color:var(--muted); cursor:pointer;
+    font-size:.95rem; padding:.3rem .8rem; border-radius:50px;
+    transition:all .2s; font-family:'DM Sans',sans-serif;
+  }
+  .nav-btn:hover { color:var(--text); background:var(--border); }
+  .slide-counter { font-family:'Syne',sans-serif; font-size:.75rem; color:var(--muted); min-width:55px; text-align:center; }
+  .progress-bar {
+    position:fixed; top:0; left:0; height:3px;
+    background:linear-gradient(90deg,var(--accent1),var(--accent3),var(--accent2));
+    transition:width .4s ease; z-index:200;
+  }
+  .keyboard-hint {
+    position:fixed; top:1.4rem; right:1.5rem;
+    font-size:.65rem; color:var(--muted); opacity:.4;
+    display:flex; align-items:center; gap:.3rem;
+  }
+  .key {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:4px; padding:.1rem .4rem;
+    font-family:'Syne',sans-serif; font-size:.6rem;
+  }
+
+  /* COMMON */
+  .slide-label {
+    font-family:'Syne',sans-serif; font-size:.65rem; font-weight:700;
+    letter-spacing:.22em; text-transform:uppercase; color:var(--accent1);
+    margin-bottom:1rem; align-self:flex-start;
+  }
+  .slide-label-center {
+    font-family:'Syne',sans-serif; font-size:.65rem; font-weight:700;
+    letter-spacing:.22em; text-transform:uppercase; color:var(--accent1);
+    margin-bottom:1rem; text-align:center;
+  }
+  .slide-title {
+    font-family:'Syne',sans-serif; font-size:clamp(1.5rem,2.8vw,2.1rem);
+    font-weight:800; margin-bottom:1.4rem; align-self:flex-start;
+  }
+  .slide-title-center {
+    font-family:'Syne',sans-serif; font-size:clamp(1.5rem,2.8vw,2.1rem);
+    font-weight:800; margin-bottom:1.4rem; text-align:center;
+  }
+
+  /* ─── SLIDE 1 PORTADA ─── */
+  .s1 { text-align:center; position:relative; overflow:hidden; }
+  .s1::before {
+    content:''; position:absolute; width:700px; height:700px; border-radius:50%;
+    background:radial-gradient(circle,rgba(230,52,98,.13) 0%,transparent 68%);
+    top:-160px; left:-120px; pointer-events:none;
+  }
+  .s1::after {
+    content:''; position:absolute; width:600px; height:600px; border-radius:50%;
+    background:radial-gradient(circle,rgba(0,200,255,.09) 0%,transparent 68%);
+    bottom:-140px; right:-100px; pointer-events:none;
+  }
+  .week-badge {
+    display:inline-flex; align-items:center; gap:.5rem;
+    background:rgba(230,52,98,.1); border:1px solid rgba(230,52,98,.28);
+    border-radius:100px; padding:.38rem 1.1rem;
+    font-size:.7rem; font-weight:600; color:var(--accent1);
+    letter-spacing:.1em; margin-bottom:1.8rem; font-family:'Syne',sans-serif;
+  }
+  .s1 h1 {
+    font-family:'Syne',sans-serif;
+    font-size:clamp(2.6rem,5.5vw,4.6rem);
+    font-weight:800; line-height:1.05; margin-bottom:1rem;
+  }
+  .s1 h1 .hl { color:var(--accent1); }
+  .s1 h1 .hl2 { color:var(--accent2); }
+  .s1 .sub { font-size:1rem; color:var(--muted); max-width:520px; line-height:1.65; }
+  .s1 .meta {
+    margin-top:2.8rem; display:flex; align-items:center; justify-content:center;
+    gap:1.8rem; font-size:.78rem; color:var(--muted);
+  }
+  .s1 .meta span { color:var(--text); }
+  .dot { width:3px; height:3px; border-radius:50%; background:var(--border); display:inline-block; }
+
+  /* ─── AGENDA ─── */
+  .agenda-grid { display:grid; grid-template-columns:1fr 1fr; gap:.9rem; width:100%; max-width:880px; }
+  .ag-item {
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:1.2rem 1.4rem; display:flex; align-items:flex-start; gap:.9rem;
+    transition:border-color .2s;
+  }
+  .ag-item:hover { border-color:rgba(230,52,98,.35); }
+  .ag-num { font-family:'Syne',sans-serif; font-size:1.6rem; font-weight:800; color:rgba(230,52,98,.28); min-width:30px; line-height:1; }
+  .ag-text h4 { font-family:'Syne',sans-serif; font-size:.88rem; font-weight:700; margin-bottom:.25rem; }
+  .ag-text p { font-size:.76rem; color:var(--muted); line-height:1.5; }
+
+  /* ─── BIG QUOTE ─── */
+  .big-q {
+    font-family:'Syne',sans-serif; font-size:clamp(1.7rem,3.5vw,2.9rem);
+    font-weight:800; line-height:1.18; max-width:820px; text-align:center; margin-bottom:1.4rem;
+  }
+  .big-q .r { color:var(--accent1); }
+  .big-q .b { color:var(--accent2); }
+  .big-q .g { color:var(--accent4); }
+  .sup-text { font-size:.95rem; color:var(--muted); max-width:560px; text-align:center; line-height:1.7; }
+
+  /* ─── 3 COLS ─── */
+  .three-cols { display:grid; grid-template-columns:repeat(3,1fr); gap:1.1rem; width:100%; max-width:940px; }
+  .tc {
+    background:var(--card); border:1px solid var(--border); border-radius:18px;
+    padding:1.8rem 1.4rem; text-align:center;
+    transition:transform .2s, border-color .2s;
+  }
+  .tc:hover { transform:translateY(-3px); }
+  .tc.c1 { border-top:3px solid var(--accent1); }
+  .tc.c2 { border-top:3px solid var(--accent2); }
+  .tc.c3 { border-top:3px solid var(--accent3); }
+  .tc-icon { font-size:2.2rem; margin-bottom:.9rem; }
+  .tc h3 { font-family:'Syne',sans-serif; font-size:.92rem; font-weight:700; margin-bottom:.6rem; }
+  .tc p { font-size:.78rem; color:var(--muted); line-height:1.6; }
+  .tc-example { margin-top:.9rem; font-size:.72rem; color:var(--muted); font-style:italic; }
+  .tc-example strong { color:var(--text); font-style:normal; }
+
+  /* ─── PERSONA ─── */
+  .persona-wrap { display:grid; grid-template-columns:1fr 1.55fr; gap:1.8rem; width:100%; max-width:940px; }
+  .p-card {
+    background:var(--card); border:1px solid var(--border); border-radius:18px; padding:1.8rem;
+  }
+  .p-avatar {
+    width:58px; height:58px; border-radius:50%;
+    background:linear-gradient(135deg,var(--accent1),var(--accent3));
+    display:flex; align-items:center; justify-content:center; font-size:1.6rem; margin-bottom:1rem;
+  }
+  .p-name { font-family:'Syne',sans-serif; font-size:1.2rem; font-weight:800; margin-bottom:.2rem; }
+  .p-age { font-size:.75rem; color:var(--muted); margin-bottom:1.3rem; }
+  .p-row { display:flex; align-items:flex-start; gap:.65rem; margin-bottom:.8rem; }
+  .p-ico { font-size:.9rem; margin-top:1px; }
+  .p-txt { font-size:.78rem; color:var(--muted); line-height:1.5; }
+  .p-txt strong { color:var(--text); font-weight:500; }
+  .p-fields { display:flex; flex-direction:column; gap:.85rem; }
+  .p-field {
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:1rem 1.2rem;
+  }
+  .p-field-label {
+    font-size:.65rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--accent1); margin-bottom:.4rem; font-family:'Syne',sans-serif;
+  }
+  .p-field-val { font-size:.8rem; color:var(--muted); line-height:1.6; }
+  .tags { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.4rem; }
+  .tag {
+    font-size:.68rem; padding:.18rem .65rem; border-radius:100px;
+    background:rgba(255,255,255,.05); color:var(--text); border:1px solid var(--border);
+  }
+
+  /* ─── NICHO LAYOUT ─── */
+  .niche-wrap { display:flex; align-items:center; gap:3rem; width:100%; max-width:940px; }
+  .niche-rings { position:relative; width:360px; height:360px; flex-shrink:0; }
+  .ring-out {
+    position:absolute; inset:0; border-radius:50%;
+    border:1.5px dashed rgba(230,52,98,.25);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ring-mid {
+    width:74%; height:74%; border-radius:50%;
+    border:1.5px dashed rgba(0,200,255,.3);
+    background:rgba(0,200,255,.04);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ring-in {
+    width:74%; height:74%; border-radius:50%;
+    background:linear-gradient(135deg,rgba(230,52,98,.18),rgba(162,89,255,.18));
+    border:2px solid rgba(230,52,98,.4);
+    display:flex; align-items:center; justify-content:center; text-align:center;
+  }
+  .ring-in span { font-family:'Syne',sans-serif; font-size:.95rem; font-weight:800; }
+  .r-lout {
+    position:absolute; top:8px; left:50%; transform:translateX(-50%);
+    font-size:.68rem; color:rgba(230,52,98,.65); white-space:nowrap; font-weight:500;
+  }
+  .r-lmid {
+    position:absolute; top:50px; left:50%; transform:translateX(-50%);
+    font-size:.68rem; color:rgba(0,200,255,.65); white-space:nowrap; font-weight:500;
+  }
+  .niche-side { flex:1; }
+  .niche-side .nt { font-family:'Syne',sans-serif; font-size:1.75rem; font-weight:800; line-height:1.2; margin-bottom:1rem; }
+  .niche-side .nt em { color:var(--accent1); font-style:normal; }
+  .niche-side p { font-size:.85rem; color:var(--muted); line-height:1.7; margin-bottom:1rem; }
+  .why-box {
+    background:var(--card); border:1px solid rgba(0,200,255,.18); border-radius:12px; padding:1.1rem;
+    font-size:.78rem; color:var(--muted); line-height:1.8;
+  }
+
+  /* ─── FORMULA ─── */
+  .formula-row { display:flex; align-items:center; gap:.9rem; flex-wrap:wrap; justify-content:center; margin-bottom:1.3rem; }
+  .f-box {
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:.9rem 1.3rem; text-align:center; min-width:150px;
+  }
+  .f-box .f-l { font-size:.62rem; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; margin-bottom:.35rem; }
+  .f-box .f-v { font-family:'Syne',sans-serif; font-size:.95rem; font-weight:700; }
+  .f-op { font-family:'Syne',sans-serif; font-size:1.4rem; font-weight:800; color:var(--accent1); }
+  .f-result {
+    display:flex; align-items:center; gap:.9rem;
+    background:rgba(230,52,98,.08); border:1px solid rgba(230,52,98,.22);
+    border-radius:14px; padding:1.1rem 1.8rem;
+  }
+  .f-result .fr-icon { font-size:1.8rem; }
+  .f-result .fr-label { font-size:.65rem; color:var(--accent1); font-weight:700; text-transform:uppercase; letter-spacing:.1em; }
+  .f-result .fr-ex { font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:700; }
+  .ex-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:.75rem; width:100%; max-width:920px; margin-top:1.3rem; }
+  .ex-c {
+    background:var(--card); border:1px solid var(--border); border-radius:12px; padding:.9rem;
+  }
+  .ex-c .ex-broad { font-size:.7rem; color:var(--muted); }
+  .ex-c .ex-arrow { color:var(--accent2); margin:0 .25rem; }
+  .ex-c .ex-niche { font-family:'Syne',sans-serif; font-size:.82rem; font-weight:700; margin-top:.25rem; }
+
+  /* ─── SEG GRID ─── */
+  .seg-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; width:100%; max-width:860px; }
+  .seg-c {
+    background:var(--card); border:1px solid var(--border); border-radius:16px; padding:1.4rem;
+  }
+  .seg-head { display:flex; align-items:center; gap:.75rem; margin-bottom:.9rem; }
+  .seg-ico {
+    width:38px; height:38px; border-radius:9px;
+    display:flex; align-items:center; justify-content:center; font-size:1.1rem;
+  }
+  .seg-ico.i1 { background:rgba(230,52,98,.15); }
+  .seg-ico.i2 { background:rgba(0,200,255,.15); }
+  .seg-ico.i3 { background:rgba(162,89,255,.15); }
+  .seg-ico.i4 { background:rgba(0,229,160,.15); }
+  .seg-c h3 { font-family:'Syne',sans-serif; font-size:.86rem; font-weight:700; }
+  .seg-c p { font-size:.77rem; color:var(--muted); line-height:1.55; }
+  .seg-tags { display:flex; flex-wrap:wrap; gap:.3rem; margin-top:.7rem; }
+  .seg-tag {
+    font-size:.67rem; padding:.15rem .55rem; border-radius:100px;
+    background:rgba(255,255,255,.04); color:var(--muted); border:1px solid var(--border);
+  }
+
+  /* ─── TOOLS ─── */
+  .tools-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:.9rem; width:100%; max-width:920px; }
+  .tool-c {
+    background:var(--card); border:1px solid var(--border); border-radius:14px; padding:1.2rem;
+    transition:border-color .2s;
+  }
+  .tool-c:hover { border-color:var(--accent2); }
+  .tool-nm { font-family:'Syne',sans-serif; font-size:.85rem; font-weight:700; margin-bottom:.35rem; display:flex; align-items:center; gap:.4rem; }
+  .free { font-size:.58rem; padding:.1rem .5rem; border-radius:100px; background:rgba(0,229,160,.15); color:var(--accent4); font-weight:600; }
+  .paid { font-size:.58rem; padding:.1rem .5rem; border-radius:100px; background:rgba(230,52,98,.15); color:var(--accent1); font-weight:600; }
+  .tool-d { font-size:.75rem; color:var(--muted); line-height:1.5; }
+
+  /* ─── ERRORS ─── */
+  .errors-wrap { width:100%; max-width:820px; }
+  .err-item {
+    display:flex; align-items:flex-start; gap:1.1rem;
+    padding:1rem 1.3rem; border:1px solid var(--border); border-radius:12px;
+    margin-bottom:.75rem; background:var(--card); transition:border-color .2s;
+  }
+  .err-item:hover { border-color:rgba(230,52,98,.3); }
+  .err-num { font-family:'Syne',sans-serif; font-size:1.3rem; font-weight:800; color:var(--accent1); opacity:.4; min-width:28px; }
+  .err-body h4 { font-family:'Syne',sans-serif; font-size:.86rem; font-weight:700; margin-bottom:.18rem; }
+  .err-body p { font-size:.77rem; color:var(--muted); line-height:1.5; }
+  .err-fix { font-size:.72rem; color:var(--accent4); margin-top:.28rem; }
+
+  /* ─── EJERCICIO ─── */
+  .ex-box {
+    background:var(--card); border:1px solid rgba(0,200,255,.28); border-radius:22px;
+    padding:2.2rem 2.8rem; width:100%; max-width:800px; text-align:center;
+  }
+  .ex-badge {
+    display:inline-block; background:rgba(0,200,255,.1); border:1px solid rgba(0,200,255,.25);
+    color:var(--accent2); font-size:.67rem; font-weight:700; letter-spacing:.14em;
+    padding:.3rem .95rem; border-radius:100px; margin-bottom:1.3rem; font-family:'Syne',sans-serif;
+  }
+  .ex-box h2 { font-family:'Syne',sans-serif; font-size:1.5rem; font-weight:800; margin-bottom:.7rem; }
+  .ex-box > p { color:var(--muted); font-size:.86rem; line-height:1.65; margin-bottom:1.3rem; }
+  .steps-box { text-align:left; background:var(--surface); border-radius:14px; padding:1.3rem; }
+  .step { display:flex; align-items:flex-start; gap:.9rem; margin-bottom:.9rem; }
+  .step:last-child { margin-bottom:0; }
+  .step-n {
+    width:26px; height:26px; border-radius:50%; flex-shrink:0;
+    background:rgba(0,200,255,.18); border:1px solid rgba(0,200,255,.35);
+    color:var(--accent2); font-size:.7rem; font-weight:700;
+    display:flex; align-items:center; justify-content:center; font-family:'Syne',sans-serif;
+  }
+  .step-t { font-size:.8rem; color:var(--muted); line-height:1.6; }
+  .step-t strong { color:var(--text); }
+  .time-badge {
+    display:inline-flex; align-items:center; gap:.4rem;
+    background:rgba(230,52,98,.1); color:var(--accent1);
+    font-size:.72rem; font-weight:600; padding:.38rem .95rem; border-radius:100px; margin-top:1.1rem;
+  }
+
+  /* ─── CIERRE ─── */
+  .s-close { text-align:center; position:relative; overflow:hidden; }
+  .s-close::before {
+    content:''; position:absolute; width:600px; height:600px; border-radius:50%;
+    background:radial-gradient(circle,rgba(162,89,255,.09) 0%,transparent 70%);
+    top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none;
+  }
+  .takes { display:grid; grid-template-columns:repeat(3,1fr); gap:.9rem; margin-top:1.8rem; max-width:820px; }
+  .take {
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:1.1rem; font-size:.78rem; color:var(--muted); line-height:1.5; text-align:left;
+  }
+  .take .ti { font-size:1.2rem; margin-bottom:.45rem; }
+  .take strong { color:var(--text); font-family:'Syne',sans-serif; display:block; font-size:.82rem; margin-bottom:.28rem; }
+  .next-row {
+    margin-top:1.8rem; display:flex; align-items:center; gap:.75rem;
+    background:rgba(230,52,98,.08); border:1px solid rgba(230,52,98,.2);
+    border-radius:12px; padding:.9rem 1.4rem; max-width:600px;
+  }
+  .nw-l { font-size:.67rem; color:var(--accent1); font-weight:700; text-transform:uppercase; letter-spacing:.1em; }
+  .nw-t { font-family:'Syne',sans-serif; font-size:.9rem; font-weight:700; }
+
+  .slide.s1, .slide.block-header, .slide.s-close { position:absolute; inset:0; }
+
+  /* ─── BLOCK HEADER ─── */
+  .block-header { text-align:center; position:relative; overflow:hidden; }
+  .block-header::before {
+    content:''; position:absolute; width:640px; height:640px; border-radius:50%;
+    background:radial-gradient(circle,rgba(162,89,255,.11) 0%,transparent 68%);
+    top:50%; left:50%; transform:translate(-50%,-50%); pointer-events:none;
+  }
+  .block-num {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-54%);
+    font-family:'Syne',sans-serif; font-size:clamp(12rem,30vw,22rem); font-weight:800;
+    color:rgba(255,255,255,.035); line-height:1; pointer-events:none;
+  }
+  .block-tag {
+    display:inline-block; background:rgba(162,89,255,.12); border:1px solid rgba(162,89,255,.3);
+    color:var(--accent3); font-family:'Syne',sans-serif; font-size:.7rem; font-weight:700;
+    letter-spacing:.16em; text-transform:uppercase; padding:.35rem 1rem; border-radius:100px;
+    margin-bottom:1.4rem; position:relative;
+  }
+  .block-title-big {
+    font-family:'Syne',sans-serif; font-size:clamp(2.4rem,5vw,4rem); font-weight:800;
+    line-height:1.08; margin-bottom:1rem; position:relative;
+  }
+  .block-title-big .hl { color:var(--accent1); }
+  .block-title-big .hl2 { color:var(--accent2); }
+  .block-sub { font-size:1rem; color:var(--muted); max-width:560px; margin:0 auto; line-height:1.65; position:relative; }
+
+  /* ─── CONCEPT BOX ─── */
+  .concept-box {
+    background:var(--card); border:1px solid var(--border); border-left:3px solid var(--accent1);
+    border-radius:16px; padding:1.4rem 1.8rem; max-width:760px; margin-top:1.6rem;
+    font-size:.86rem; color:var(--muted); line-height:1.7; text-align:left;
+  }
+  .concept-box strong { color:var(--text); font-weight:500; }
+  .src { font-size:.7rem; color:var(--muted); margin-top:.6rem; opacity:.8; }
+
+  /* ─── VS (dos columnas) ─── */
+  .vs-wrap { display:grid; grid-template-columns:1fr auto 1fr; gap:1rem; width:100%; max-width:940px; margin:0 auto; align-items:stretch; }
+  .vs-col { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:1.5rem 1.5rem 1.3rem; }
+  .vs-col.a { border-top:3px solid var(--accent2); }
+  .vs-col.b { border-top:3px solid var(--accent1); }
+  .vs-col h3 { font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:800; margin-bottom:1rem; display:flex; align-items:center; gap:.5rem; }
+  .vs-row { margin-bottom:.85rem; }
+  .vs-row:last-child { margin-bottom:0; }
+  .vs-k { font-family:'Syne',sans-serif; font-size:.62rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:.2rem; }
+  .vs-v { font-size:.8rem; color:var(--text); line-height:1.55; }
+  .vs-mid { display:flex; align-items:center; font-family:'Syne',sans-serif; font-weight:800; font-size:1.1rem; color:var(--accent3); }
+
+  /* ─── CASO ─── */
+  .case-wrap { display:grid; grid-template-columns:1.45fr 1fr; gap:1.6rem; width:100%; max-width:960px; margin:0 auto; }
+  .case-pill {
+    display:inline-block; font-family:'Syne',sans-serif; font-size:.62rem; font-weight:700; letter-spacing:.14em;
+    text-transform:uppercase; padding:.28rem .85rem; border-radius:100px; margin-bottom:.9rem;
+    background:rgba(0,200,255,.1); border:1px solid rgba(0,200,255,.25); color:var(--accent2);
+  }
+  .case-name { font-family:'Syne',sans-serif; font-size:clamp(1.4rem,2.6vw,2rem); font-weight:800; line-height:1.15; margin-bottom:.9rem; }
+  .case-name .hl { color:var(--accent1); }
+  .case-txt { font-size:.82rem; color:var(--muted); line-height:1.7; margin-bottom:1rem; }
+  .case-txt strong { color:var(--text); font-weight:500; }
+  .lesson {
+    background:rgba(0,229,160,.07); border:1px solid rgba(0,229,160,.25); border-radius:12px;
+    padding:.9rem 1.1rem; font-size:.8rem; color:var(--text); line-height:1.6;
+  }
+  .lesson .ll { font-family:'Syne',sans-serif; font-size:.6rem; font-weight:700; letter-spacing:.14em; color:var(--accent4); text-transform:uppercase; margin-bottom:.3rem; }
+  .side-panel { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:1.3rem; display:flex; flex-direction:column; gap:.75rem; }
+  .sp-title { font-family:'Syne',sans-serif; font-size:.66rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--accent1); }
+  .sp-item { display:flex; gap:.7rem; align-items:flex-start; }
+  .sp-date { font-family:'Syne',sans-serif; font-size:.72rem; font-weight:700; color:var(--accent2); min-width:62px; }
+  .sp-desc { font-size:.75rem; color:var(--muted); line-height:1.5; }
+  .oqa { display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; margin-top:.2rem; }
+  .oqa div { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:.5rem .6rem; font-size:.66rem; color:var(--muted); text-align:center; line-height:1.35; }
+  .oqa b { display:block; font-family:'Syne',sans-serif; color:var(--text); font-size:.68rem; margin-bottom:.15rem; }
+
+  /* ─── CALENDARIO 16 SEMANAS ─── */
+  .cal-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:.55rem; width:100%; max-width:960px; margin:0 auto; }
+  .cal-c { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:.6rem .75rem; }
+  .cal-c.sync { border-color:rgba(230,52,98,.45); background:rgba(230,52,98,.07); }
+  .cal-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:.2rem; }
+  .cal-w { font-family:'Syne',sans-serif; font-size:.78rem; font-weight:800; }
+  .cal-d { font-size:.62rem; color:var(--muted); }
+  .cal-t { font-size:.7rem; color:var(--text); line-height:1.35; margin-bottom:.25rem; }
+  .cal-e { font-size:.58rem; font-weight:600; padding:.08rem .45rem; border-radius:100px; display:inline-block; }
+  .e-act { background:rgba(0,200,255,.12); color:var(--accent2); }
+  .e-foro { background:rgba(162,89,255,.15); color:var(--accent3); }
+  .e-big { background:rgba(230,52,98,.15); color:var(--accent1); }
+  .cal-legend { display:flex; gap:1.2rem; justify-content:center; margin-top:.9rem; font-size:.7rem; color:var(--muted); flex-wrap:wrap; }
+  .lg-sq { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:.35rem; vertical-align:middle; }
+
+  /* ─── PONDERACIONES ─── */
+  .f-box .f-n { font-family:'Syne',sans-serif; font-size:1.6rem; font-weight:800; }
+  .n1 { color:var(--accent2); } .n2 { color:var(--accent3); } .n3 { color:var(--accent1); } .n4 { color:var(--accent4); } .n5 { color:var(--text); }
+
+  /* ─── PROFE ─── */
+  .tc .tc-tag { margin-top:.8rem; display:flex; flex-wrap:wrap; gap:.3rem; justify-content:center; }
+
+  .note-line { margin-top:1.2rem; font-size:.78rem; color:var(--muted); text-align:center; max-width:820px; margin-left:auto; margin-right:auto; line-height:1.6; }
+  .note-line strong { color:var(--text); }
+
+  @media (max-width: 760px) {
+    .slide { padding:2.5rem 1rem 5rem; overflow-y:auto; justify-content:flex-start; }
+    .three-cols, .takes, .agenda-grid, .seg-grid, .case-wrap, .ex-grid, .oqa { grid-template-columns:1fr; }
+    .cal-grid { grid-template-columns:1fr 1fr; }
+    .vs-wrap { grid-template-columns:1fr; }
+    .vs-mid { justify-content:center; }
+  }
+
+  /* ─── RECORRIDO (5 etapas) ─── */
+  .journey { display:grid; grid-template-columns:repeat(5,1fr); gap:.6rem; width:100%; max-width:960px; margin:0 auto; }
+  .jc { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:.9rem .85rem; border-top:3px solid var(--accent2); }
+  .jc:nth-child(2) { border-top-color:var(--accent3); }
+  .jc:nth-child(3) { border-top-color:var(--accent1); }
+  .jc:nth-child(4) { border-top-color:var(--accent2); }
+  .jc:nth-child(5) { border-top-color:var(--accent4); }
+  .jc-n { font-family:'Syne',sans-serif; font-size:.6rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:.25rem; }
+  .jc h4 { font-family:'Syne',sans-serif; font-size:.85rem; font-weight:700; margin-bottom:.45rem; }
+  .jc p { font-size:.7rem; color:var(--muted); line-height:1.45; margin-bottom:.4rem; }
+  .jc .jb { font-size:.68rem; color:var(--accent1); line-height:1.4; }
+  .jc .jb.worst { background:rgba(230,52,98,.1); border-radius:8px; padding:.3rem .4rem; }
+  .seg-mini { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; width:100%; max-width:960px; margin:0 auto 1rem; }
+  .seg-mini .seg-c { padding:.9rem 1.1rem; }
+  .axis-note { display:flex; justify-content:space-between; width:100%; max-width:860px; margin:.6rem auto 0; font-size:.7rem; color:var(--muted); }
+  @media (max-width: 760px) { .journey, .seg-mini { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="progress-bar" id="prog"></div>
+<div class="keyboard-hint"><span class="key">←</span><span class="key">→</span> navegar</div>
+<div class="deck">
+
+<!-- 1 PORTADA -->
+<div class="slide s1 active">
+  <div class="week-badge">🎵 SEMANA 3 · ASÍNCRONA</div>
+  <h1>Segmentación y <span class="hl">recorrido</span><br>del <span class="hl2">público</span></h1>
+  <p class="sub">Quién te escucha, quién te va a ver y qué pasa en el camino entre descubrirte y darle play, registrarse o comprar el boleto.</p>
+  <div class="meta">
+    <span>Marketing Cultural · LPIM · Cuatrimestre VIII</span>
+    <span class="dot"></span>
+    <span style="color:var(--muted)">Prof. Ed Turner</span>
+  </div>
+</div>
+
+<!-- 2 AGENDA -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Hoy veremos</div>
+  <div class="slide-title">Agenda de la clase</div>
+  <div class="agenda-grid">
+    <div class="ag-item"><div class="ag-num">00</div><div class="ag-text"><h4>Para arrancar</h4><p>Una pregunta sobre tu propio camino como público.</p></div></div>
+    <div class="ag-item"><div class="ag-num">01</div><div class="ag-text"><h4>Segmentar por hábitos</h4><p>Cómo escucha y cómo asiste tu público. Sofar Sounds y Rosalía en el Zócalo.</p></div></div>
+    <div class="ag-item"><div class="ag-num">02</div><div class="ag-text"><h4>Puente: "Ella Baila Sola"</h4><p>Un recorrido real, del clip corto a los estadios.</p></div></div>
+    <div class="ag-item"><div class="ag-num">03</div><div class="ag-text"><h4>El recorrido y sus barreras</h4><p>Dónde se atora la gente. Countdown Pages de Spotify y Bad Bunny en el Azteca.</p></div></div>
+    <div class="ag-item"><div class="ag-num">04</div><div class="ag-text"><h4>Actividad 2</h4><p>Mis segmentos y su recorrido. Fecha límite: viernes 18 de diciembre.</p></div></div>
+    <div class="ag-item"><div class="ag-num">05</div><div class="ag-text"><h4>Cierre</h4><p>Tres ideas para llevarte y lo que viene en la Semana 4.</p></div></div>
+  </div>
+  </div>
+</div>
+
+<!-- 3 PREGUNTA -->
+<div class="slide">
+  <div class="slide-label-center">Para arrancar · Pausa</div>
+  <div class="big-q">¿Cómo <span class="r">llegaste</span> al último artista<br>que fuiste a <span class="b">ver en vivo?</span></div>
+  <p class="sup-text">Pausa el video. Reconstruye el camino: dónde lo oíste la primera vez, qué hiciste después y qué pasó hasta el día que compraste el boleto. Eso que acabas de escribir es un recorrido.</p>
+</div>
+
+<!-- 4 BLOQUE 1 -->
+<div class="slide block-header">
+  <div class="block-num">01</div>
+  <div class="block-tag">Bloque 1 · 20 min</div>
+  <div class="block-title-big">Segmentar por <span class="hl">hábitos</span></div>
+  <p class="block-sub">La semana pasada juntaron hallazgos. Hoy los ordenamos en grupos con los que sí se puede trabajar.</p>
+</div>
+
+<!-- 5 CONCEPTO -->
+<div class="slide">
+  <div class="slide-label-center">Bloque 1 · Concepto clave</div>
+  <div class="big-q">Segmenta por lo que la gente <span class="r">hace,</span><br>no por <span class="b">quién es.</span></div>
+  <div class="concept-box">
+    <strong>Un segmento útil es un grupo que se comporta parecido y necesita algo parecido de ti.</strong> Dos personas de 25 años en Playa del Carmen pueden ser público totalmente distinto: una te escucha diario en el camión y la otra solo te ha visto una vez en un bar.
+    <div class="src">Idea basada en la segmentación conductual: frecuencia de uso, ocasión y lealtad. Kotler y Keller, Marketing Management (2012).</div>
+  </div>
+</div>
+
+<!-- 6 GENERAL VS SEGMENTO -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Bloque 1 · La diferencia</div>
+  <div class="slide-title">Público general contra segmento útil</div>
+  <div class="vs-wrap">
+    <div class="vs-col a">
+      <h3>Público general</h3>
+      <div class="vs-row"><div class="vs-k">Suena a</div><div class="vs-v">"Jóvenes de 18 a 35 que les gusta la música alternativa."</div></div>
+      <div class="vs-row"><div class="vs-k">Describe</div><div class="vs-v">A mucha gente, de forma amplia.</div></div>
+      <div class="vs-row"><div class="vs-k">Te deja</div><div class="vs-v">Con un mensaje genérico para todos.</div></div>
+    </div>
+    <div class="vs-mid">vs</div>
+    <div class="vs-col b">
+      <h3>Segmento útil</h3>
+      <div class="vs-row"><div class="vs-k">Suena a</div><div class="vs-v">"Gente que te escucha seguido en Spotify, pero nunca ha ido a un show tuyo."</div></div>
+      <div class="vs-row"><div class="vs-k">Explica</div><div class="vs-v">Qué hace, qué lo mueve y qué lo frena.</div></div>
+      <div class="vs-row"><div class="vs-k">Te deja</div><div class="vs-v">Con una acción clara: averiguar por qué no va y quitarle ese freno.</div></div>
+    </div>
+  </div>
+  <p class="note-line"><strong>La edad sirve de contexto,</strong> no como segmento. Úsala para describir, no para decidir.</p>
+  </div>
+</div>
+
+<!-- 7 DOS EJES -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Bloque 1 · Dos ejes</div>
+  <div class="slide-title">En música hay dos hábitos que mandan</div>
+  <div class="vs-wrap">
+    <div class="vs-col a">
+      <h3>🎧 Hábito de escucha</h3>
+      <div class="vs-row"><div class="vs-k">Cuánto</div><div class="vs-v">Mucho, a veces o casi nada. Como los segmentos de Spotify for Artists que vimos en la Semana 2.</div></div>
+      <div class="vs-row"><div class="vs-k">Dónde</div><div class="vs-v">Plataformas, video corto, YouTube, radio.</div></div>
+      <div class="vs-row"><div class="vs-k">Cómo</div><div class="vs-v">Te busca en tu perfil o te encuentra en una playlist.</div></div>
+    </div>
+    <div class="vs-mid">+</div>
+    <div class="vs-col b">
+      <h3>🎟️ Hábito de asistencia</h3>
+      <div class="vs-row"><div class="vs-k">Cuánto</div><div class="vs-v">Va seguido, de vez en cuando o casi nunca.</div></div>
+      <div class="vs-row"><div class="vs-k">Cuándo</div><div class="vs-v">Solo si es gratis, si es cerca o si es fin de semana.</div></div>
+      <div class="vs-row"><div class="vs-k">Por qué</div><div class="vs-v">Por un artista, por el plan con amigos o por salir a descubrir.</div></div>
+    </div>
+  </div>
+  <p class="note-line"><strong>Ojo:</strong> que alguien te escuche mucho no significa que vaya a ir. Son dos hábitos distintos.</p>
+  </div>
+</div>
+
+<!-- 8 MATRIZ -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Bloque 1 · La herramienta</div>
+  <div class="slide-title">Cruza los dos ejes y salen cuatro segmentos</div>
+  <div class="seg-grid">
+    <div class="seg-c">
+      <div class="seg-head"><div class="seg-ico i1">❤️</div><h3>Escucha y va: el núcleo</h3></div>
+      <p>Te escucha seguido y va a tus shows. Quiere enterarse primero y sentirse parte.</p>
+      <div class="seg-tags"><span class="seg-tag">Escucha alta</span><span class="seg-tag">Asistencia alta</span></div>
+    </div>
+    <div class="seg-c">
+      <div class="seg-head"><div class="seg-ico i2">🎧</div><h3>Escucha pero no va</h3></div>
+      <p>Fans de audífono. Te tienen en sus playlists, pero algo los frena para ir. Tu trabajo es averiguar qué.</p>
+      <div class="seg-tags"><span class="seg-tag">Escucha alta</span><span class="seg-tag">Asistencia baja</span></div>
+    </div>
+    <div class="seg-c">
+      <div class="seg-head"><div class="seg-ico i3">🍻</div><h3>Va pero casi no escucha</h3></div>
+      <p>Llega por el plan, el lugar o las ganas de descubrir. Te vio en vivo, pero no te sigue. Dale una razón para quedarse.</p>
+      <div class="seg-tags"><span class="seg-tag">Escucha baja</span><span class="seg-tag">Asistencia alta</span></div>
+    </div>
+    <div class="seg-c">
+      <div class="seg-head"><div class="seg-ico i4">👀</div><h3>Ni escucha ni va: curiosos</h3></div>
+      <p>Todavía no te conocen o apenas te ubican. Primero necesitan descubrirte.</p>
+      <div class="seg-tags"><span class="seg-tag">Escucha baja</span><span class="seg-tag">Asistencia baja</span></div>
+    </div>
+  </div>
+  <p class="note-line">Ponle a cada segmento un nombre propio que tenga que ver con tu proyecto. "Los de audífono de Cancún" dice más que "Segmento B".</p>
+  </div>
+</div>
+
+<!-- 9 FICHA -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Bloque 1 · Ficha de segmento</div>
+  <div class="slide-title">Seis datos para que un segmento sirva</div>
+  <div class="agenda-grid">
+    <div class="ag-item"><div class="ag-num">01</div><div class="ag-text"><h4>Nombre</h4><p>Corto y propio de tu proyecto. Que se entienda solo.</p></div></div>
+    <div class="ag-item"><div class="ag-num">02</div><div class="ag-text"><h4>Cómo escucha</h4><p>Cuánto, dónde y cómo te encuentra.</p></div></div>
+    <div class="ag-item"><div class="ag-num">03</div><div class="ag-text"><h4>Cómo asiste</h4><p>Si va, cada cuándo, con quién y en qué condiciones.</p></div></div>
+    <div class="ag-item"><div class="ag-num">04</div><div class="ag-text"><h4>Qué lo mueve</h4><p>La motivación: el artista, el plan, descubrir, la escena.</p></div></div>
+    <div class="ag-item"><div class="ag-num">05</div><div class="ag-text"><h4>Qué lo frena</h4><p>La barrera principal. Aquí empieza el Bloque 2.</p></div></div>
+    <div class="ag-item"><div class="ag-num">06</div><div class="ag-text"><h4>De dónde sale el dato</h4><p>Tu entrevista o tu fuente de la Actividad 1. Si es suposición, dilo.</p></div></div>
+  </div>
+  </div>
+</div>
+
+<!-- 10 ERRORES -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Bloque 1 · Cuidado</div>
+  <div class="slide-title">Cuatro errores al segmentar</div>
+  <div class="errors-wrap">
+    <div class="err-item"><div class="err-num">01</div><div class="err-body"><h4>Confundir edad con segmento</h4><p>"Mujeres de 20 a 30" no te dice qué escuchan ni si van a shows.</p><div class="err-fix">✅ Describe hábitos: cómo escucha y cómo asiste.</div></div></div>
+    <div class="err-item"><div class="err-num">02</div><div class="err-body"><h4>Hacer demasiados segmentos</h4><p>Con siete segmentos no le hablas bien a ninguno, y menos con presupuesto de proyecto independiente.</p><div class="err-fix">✅ Dos o tres, y uno prioritario.</div></div></div>
+    <div class="err-item"><div class="err-num">03</div><div class="err-body"><h4>Segmentos sin ningún dato</h4><p>Si todo sale de tu imaginación, es un deseo, no un segmento.</p><div class="err-fix">✅ Apóyate en lo que encontraste en la Actividad 1.</div></div></div>
+    <div class="err-item"><div class="err-num">04</div><div class="err-body"><h4>Hablarle igual a todos</h4><p>Si el mensaje es el mismo para el núcleo y para los curiosos, segmentar no sirvió de nada.</p><div class="err-fix">✅ Cada segmento necesita algo distinto. Eso lo trabajamos en la Semana 5.</div></div></div>
+  </div>
+  </div>
+</div>
+
+<!-- 11 SOFAR -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="case-wrap">
+    <div>
+      <div class="case-pill">Conciertos íntimos · CDMX y otras ciudades</div>
+      <div class="case-name">Sofar Sounds: <span class="hl">ir sin saber quién toca</span></div>
+      <p class="case-txt">Sofar organiza conciertos chicos en lugares que no son foros: casas, oficinas, tiendas. Compras el boleto sin saber el cartel. <strong>La dirección te llega por correo la noche anterior</strong> y los artistas se presentan ahí mismo.</p>
+      <p class="case-txt">Funciona porque le habla a un segmento que casi nadie toma en cuenta: <strong>gente que va a conciertos por el gusto de descubrir</strong>, no por un nombre. Tiene hábito de asistencia alto y casi no escucha a esos artistas antes.</p>
+      <div class="lesson"><div class="ll">Lección</div>Hay público que se mueve por el hábito de salir, no por el artista. Si tu proyecto es nuevo, ese segmento puede ser tu puerta de entrada.</div>
+    </div>
+    <div class="side-panel">
+      <div class="sp-title">El segmento en la matriz</div>
+      <div class="sp-item"><span class="sp-date">Escucha</span><span class="sp-desc">Baja: no conoce a los artistas</span></div>
+      <div class="sp-item"><span class="sp-date">Asiste</span><span class="sp-desc">Alta: le gusta salir a ver música</span></div>
+      <div class="sp-item"><span class="sp-date">Lo mueve</span><span class="sp-desc">Descubrir y la experiencia íntima</span></div>
+      <div class="sp-item"><span class="sp-date">Reto</span><span class="sp-desc">Que después del show te busque y te siga</span></div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- 12 ROSALIA -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="case-wrap">
+    <div>
+      <div class="case-pill">Concierto gratuito · CDMX · 28 abr 2023</div>
+      <div class="case-name">Rosalía en el Zócalo: <span class="hl">cuando cae la barrera del precio</span></div>
+      <p class="case-txt">Rosalía dio un concierto gratis en el Zócalo como parte de su gira Motomami. El gobierno de la Ciudad de México reportó <strong>alrededor de 160 mil personas</strong>.</p>
+      <p class="case-txt">Al quitar el precio se juntaron en la misma plancha el núcleo que se sabe todo el disco, los fans de audífono que nunca habían pagado un boleto y mucha gente que llegó por el plan.</p>
+      <div class="lesson"><div class="ll">Lección</div>Quien te escucha y quien te va a ver no son el mismo grupo. Cuando cae una barrera aparecen segmentos que antes no veías.</div>
+    </div>
+    <div class="side-panel">
+      <div class="sp-title">Pausa y piensa</div>
+      <div class="sp-item"><span class="sp-date">1</span><span class="sp-desc">¿Qué segmentos de la matriz había en esa plancha?</span></div>
+      <div class="sp-item"><span class="sp-date">2</span><span class="sp-desc">¿Cuántos pagarían boleto en su siguiente gira?</span></div>
+      <div class="sp-item"><span class="sp-date">3</span><span class="sp-desc">¿Qué harías para que los que fueron por el plan te sigan escuchando?</span></div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- 13 BLOQUE 2 -->
+<div class="slide block-header">
+  <div class="block-num">02</div>
+  <div class="block-tag">Bloque 2 · 25 min</div>
+  <div class="block-title-big">El <span class="hl">recorrido</span> y sus <span class="hl2">barreras</span></div>
+  <p class="block-sub">Ya sabes a quién le hablas. Ahora sigue sus pasos y encuentra dónde se atora.</p>
+</div>
+
+<!-- 14 ELLA BAILA SOLA -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="case-wrap">
+    <div>
+      <div class="case-pill">Puente · Regional mexicano · 2023</div>
+      <div class="case-name">"Ella Baila Sola": <span class="hl">del clip al mundo</span></div>
+      <p class="case-txt">Eslabon Armado y Peso Pluma subieron un fragmento a TikTok y <strong>se hizo viral días antes de salir en plataformas</strong>. La canción salió el 17 de marzo de 2023.</p>
+      <p class="case-txt">Fue la <strong>primera de regional mexicano en el top 10 del Billboard Hot 100</strong> (llegó al #4) y la primera #1 del Billboard Global 200 de un acto mexicano.</p>
+      <div class="lesson"><div class="ll">Lección</div>Mucha gente vivió el mismo recorrido: oyó el clip, buscó la canción, la guardó, la compartió y luego quiso verlos en vivo. Cada paso es una oportunidad o un punto donde alguien se baja.</div>
+    </div>
+    <div class="side-panel">
+      <div class="sp-title">El recorrido</div>
+      <div class="sp-item"><span class="sp-date">Descubre</span><span class="sp-desc">Clip corto en TikTok</span></div>
+      <div class="sp-item"><span class="sp-date">Se interesa</span><span class="sp-desc">Busca la canción completa</span></div>
+      <div class="sp-item"><span class="sp-date">Actúa</span><span class="sp-desc">La escucha y la guarda en plataformas</span></div>
+      <div class="sp-item"><span class="sp-date">Vuelve</span><span class="sp-desc">La comparte y busca verlos en vivo</span></div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- 15 CONCEPTO RECORRIDO -->
+<div class="slide">
+  <div class="slide-label-center">Bloque 2 · Concepto clave</div>
+  <div class="big-q">En cada paso del recorrido<br><span class="r">alguien se baja.</span></div>
+  <div class="concept-box">
+    <strong>El recorrido son los pasos que da una persona desde que te descubre hasta que hace lo que buscas:</strong> escuchar, registrarse o comprar un boleto. Tu trabajo no es solo atraer gente al principio, es que no se te pierda en el camino.
+    <div class="src">Idea basada en el recorrido del cliente en Chaffey y Ellis-Chadwick, Digital Marketing, y en las barreras de asistencia de Kotler y Scheff, Standing Room Only (1997).</div>
+  </div>
+</div>
+
+<!-- 16 ETAPAS -->
+<div class="slide">
+  <div class="slide-label-center">Bloque 2 · Las etapas</div>
+  <div class="slide-title-center">Cinco pasos, de "ni te conozco" a "ya les conté"</div>
+  <div class="formula-row">
+    <div class="f-box"><div class="f-l">1</div><div class="f-v">Descubre</div></div>
+    <div class="f-op">→</div>
+    <div class="f-box"><div class="f-l">2</div><div class="f-v">Se interesa</div></div>
+    <div class="f-op">→</div>
+    <div class="f-box"><div class="f-l">3</div><div class="f-v">Decide</div></div>
+    <div class="f-op">→</div>
+    <div class="f-box"><div class="f-l">4</div><div class="f-v">Actúa</div></div>
+    <div class="f-op">→</div>
+    <div class="f-box"><div class="f-l">5</div><div class="f-v">Vuelve o comparte</div></div>
+  </div>
+  <div class="f-result">
+    <div class="fr-icon">🎯</div>
+    <div><div class="fr-label">La acción depende de tu proyecto</div><div class="fr-ex">En un lanzamiento, actuar es escuchar o guardar. En un concierto o festival, es registrarse o comprar el boleto. Define tu acción antes de dibujar el recorrido.</div></div>
+  </div>
+</div>
+
+<!-- 17 BARRERAS -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Bloque 2 · Qué frena a la gente</div>
+  <div class="slide-title">Cinco tipos de barrera</div>
+  <div class="errors-wrap">
+    <div class="err-item"><div class="err-num">01</div><div class="err-body"><h4>De conocimiento</h4><p>No sabe que existes, o te oyó y no sabe cómo te llamas.</p></div></div>
+    <div class="err-item"><div class="err-num">02</div><div class="err-body"><h4>De interés</h4><p>"Eso no es para mí." En MODECULT 2026 (Semana 2) fue el motivo número uno para no ir a conciertos.</p></div></div>
+    <div class="err-item"><div class="err-num">03</div><div class="err-body"><h4>Prácticas</h4><p>Precio, distancia, horario, transporte, no tener con quién ir.</p></div></div>
+    <div class="err-item"><div class="err-num">04</div><div class="err-body"><h4>De información</h4><p>El link no sirve, no encuentra la fecha, la página de boletos no dice el precio.</p><div class="err-fix">✅ Si mandas gente con un anuncio a una página que no explica nada, el problema no es el anuncio: es el recorrido.</div></div></div>
+    <div class="err-item"><div class="err-num">05</div><div class="err-body"><h4>De confianza</h4><p>Miedo a boletos falsos, a la reventa, a la inseguridad o a que el evento sea un desorden.</p></div></div>
+  </div>
+  </div>
+</div>
+
+<!-- 18 COMO DETECTAR -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Bloque 2 · Cómo encontrarlas</div>
+  <div class="slide-title">Tres formas de detectar dónde se atora tu público</div>
+  <div class="three-cols">
+    <div class="tc c1">
+      <div class="tc-icon">🎙️</div>
+      <h3>Pregunta</h3>
+      <p>Lo que vimos en la Semana 2. "¿Qué te ha frenado de ir a un show que sí querías ver?"</p>
+      <div class="tc-example"><strong>Te da:</strong> el porqué.</div>
+    </div>
+    <div class="tc c2">
+      <div class="tc-icon">📉</div>
+      <h3>Mira dónde cae el número</h3>
+      <p>Compara un paso con el siguiente: seguidores contra oyentes, visitas al link contra boletos vendidos.</p>
+      <div class="tc-example"><strong>Te da:</strong> en qué paso se va la gente.</div>
+    </div>
+    <div class="tc c3">
+      <div class="tc-icon">🚶</div>
+      <h3>Recórrelo tú</h3>
+      <p>Hazte pasar por fan. Busca tu proyecto desde cero, intenta comprar, intenta registrarte. Anota todo lo que te costó trabajo.</p>
+      <div class="tc-example"><strong>Te da:</strong> las barreras de información.</div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- 19 COUNTDOWN PAGES -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="case-wrap">
+    <div>
+      <div class="case-pill">Plataforma · Spotify</div>
+      <div class="case-name">Countdown Pages: <span class="hl">del "me interesa" al "ya lo escuché"</span></div>
+      <p class="case-txt">Son páginas de preestreno para álbumes y EPs. El fan hace <strong>presave</strong>, ve el tracklist, videos y merch, y el día del lanzamiento le llega un aviso y el disco aparece en su biblioteca.</p>
+      <p class="case-txt">Spotify reporta que <strong>más del 80% de los presaves</strong> pasa en la semana del anuncio y en la semana antes del estreno, y que <strong>casi el 70%</strong> de quienes hacen presave escucha el álbum en su primera semana.</p>
+      <div class="lesson"><div class="ll">Lección</div>Es una herramienta hecha para una barrera concreta: la gente se interesa, pero se le olvida. El presave la lleva sola al siguiente paso.</div>
+    </div>
+    <div class="side-panel">
+      <div class="sp-title">Lo que hay que saber</div>
+      <div class="sp-item"><span class="sp-date">Para qué</span><span class="sp-desc">Álbumes y EPs nuevos, no sencillos</span></div>
+      <div class="sp-item"><span class="sp-date">Requisito</span><span class="sp-desc">3,000 oyentes activos al mes, según el centro de ayuda</span></div>
+      <div class="sp-item"><span class="sp-date">Etapa</span><span class="sp-desc">Entre "se interesa" y "actúa"</span></div>
+      <div class="sp-item"><span class="sp-date">Fuente</span><span class="sp-desc">Spotify Newsroom (2024) y centro de ayuda de Spotify for Artists</span></div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- 20 BAD BUNNY -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="case-wrap">
+    <div>
+      <div class="case-pill">Ya lo vimos en la S1 y la S2 · Otro ángulo</div>
+      <div class="case-name">Bad Bunny en el Azteca: <span class="hl">la barrera en el último paso</span></div>
+      <p class="case-txt">El 9 de diciembre de 2022, miles de fans con boleto se quedaron afuera del Estadio Azteca. Ticketmaster habló de boletos falsos y de fallas en los lectores de acceso.</p>
+      <p class="case-txt">Al final, <strong>2,155 personas</strong> recibieron reembolso: cerca de <strong>18 millones de pesos</strong>, con el boleto, los cargos y un <strong>20% de compensación</strong>, según Profeco.</p>
+      <div class="lesson"><div class="ll">Lección</div>Esa gente hizo todo el recorrido bien: descubrió, decidió y compró. Se atoró en la puerta. Una barrera de confianza así no solo afecta ese show, también el siguiente.</div>
+    </div>
+    <div class="side-panel">
+      <div class="sp-title">Dónde se rompió</div>
+      <div class="sp-item"><span class="sp-date">Descubre</span><span class="sp-desc">✓ El artista más escuchado de Spotify en 2022</span></div>
+      <div class="sp-item"><span class="sp-date">Decide</span><span class="sp-desc">✓ Boletos agotados</span></div>
+      <div class="sp-item"><span class="sp-date">Actúa</span><span class="sp-desc">✗ No pudo entrar</span></div>
+      <div class="sp-item"><span class="sp-date">Fuente</span><span class="sp-desc">Expansión, 23 mar 2023, con datos de Profeco</span></div>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- 21 ACTIVIDAD 2 -->
+<div class="slide">
+  <div class="ex-box">
+    <div class="ex-badge">📝 ACTIVIDAD 2 · INDIVIDUAL</div>
+    <h2>Mis segmentos y su recorrido</h2>
+    <p>Parte de tus hallazgos de la Actividad 1. Entra en el diagnóstico de públicos del avance de la Semana 8.</p>
+    <div class="steps-box">
+      <div class="step"><div class="step-n">1</div><div class="step-t"><strong>Define dos segmentos</strong> con su ficha: nombre, cómo escucha, cómo asiste, qué lo mueve, qué lo frena y de dónde sale el dato.</div></div>
+      <div class="step"><div class="step-n">2</div><div class="step-t"><strong>Elige uno</strong> y explica en dos o tres líneas por qué es prioritario para tu campaña.</div></div>
+      <div class="step"><div class="step-n">3</div><div class="step-t"><strong>Dibuja su recorrido</strong> en cinco etapas. En cada una: qué hace, dónde pasa y qué barrera puede encontrar.</div></div>
+      <div class="step"><div class="step-n">4</div><div class="step-t"><strong>Marca la barrera más grave</strong> y propón una acción concreta para quitarla.</div></div>
+    </div>
+    <p style="margin-top:1rem;font-size:.78rem;color:var(--muted);line-height:1.6;">Word o PDF, de 1 a 2 cuartillas. El recorrido puede ir en tabla, diagrama o imagen. Se califica sobre 10. Fuera de la semana, la calificación máxima es 8.</p>
+    <div class="time-badge">📅 Fecha límite: viernes 18 de diciembre</div>
+  </div>
+</div>
+
+<!-- 22 EJEMPLO -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Actividad 2 · Ejemplo con un proyecto simulado</div>
+  <div class="slide-title">Marea Baja, banda inventada de Playa, lanza su EP</div>
+  <div class="seg-mini">
+    <div class="seg-c">
+      <div class="seg-head"><div class="seg-ico i2">🎧</div><h3>Los de audífono de Cancún</h3></div>
+      <p>Escuchan el sencillo seguido en Spotify, casi no van a shows. Los mueven las letras. Los frena que no se enteran de las fechas.</p>
+    </div>
+    <div class="seg-c">
+      <div class="seg-head"><div class="seg-ico i3">🍻</div><h3>Los que salen a descubrir ⭐</h3></div>
+      <p>Van a bares con música en vivo cada fin, casi no usan plataformas. Los mueve el plan con amigos. Prioritario: ya están en los shows.</p>
+    </div>
+  </div>
+  <div class="journey">
+    <div class="jc"><div class="jc-n">1 · Descubre</div><h4>Los oye en un bar</h4><p>En vivo, un sábado.</p><div class="jb worst">Barrera: no sabe cómo se llaman.</div></div>
+    <div class="jc"><div class="jc-n">2 · Se interesa</div><h4>Los busca</h4><p>En Instagram, esa noche.</p><div class="jb">Barrera: el nombre da otros resultados.</div></div>
+    <div class="jc"><div class="jc-n">3 · Decide</div><h4>Ve si hay fecha</h4><p>En el perfil.</p><div class="jb">Barrera: no hay fechas publicadas.</div></div>
+    <div class="jc"><div class="jc-n">4 · Actúa</div><h4>Se registra</h4><p>Lista para el estreno del EP.</p><div class="jb">Barrera: el link de la bio no sirve.</div></div>
+    <div class="jc"><div class="jc-n">5 · Vuelve</div><h4>Va con amigos</h4><p>Al estreno.</p><div class="jb">Barrera: nadie le recordó.</div></div>
+  </div>
+  <p class="note-line"><strong>Barrera más grave: la primera.</strong> Si no sabe cómo se llaman, el recorrido termina ahí. Acción: decir el nombre y el usuario de Instagram en cada set y poner un QR en el escenario.</p>
+  </div>
+</div>
+
+<!-- 23 CRITERIOS -->
+<div class="slide">
+  <div class="slide-inner">
+  <div class="slide-label">Actividad 2 · Cómo se califica</div>
+  <div class="slide-title">Criterios sobre 10</div>
+  <div class="errors-wrap">
+    <div class="err-item"><div class="err-num">3</div><div class="err-body"><h4>Dos segmentos</h4><p>Definidos por hábitos de escucha y asistencia, con la ficha completa.</p></div></div>
+    <div class="err-item"><div class="err-num">1</div><div class="err-body"><h4>Sustento</h4><p>Los segmentos se apoyan en tu Actividad 1 o en una fuente.</p></div></div>
+    <div class="err-item"><div class="err-num">3</div><div class="err-body"><h4>Recorrido</h4><p>Cinco etapas completas y lógicas, con qué hace y dónde pasa.</p></div></div>
+    <div class="err-item"><div class="err-num">2</div><div class="err-body"><h4>Barreras y acción</h4><p>Barreras concretas en cada etapa y una acción realista para la más grave.</p></div></div>
+    <div class="err-item"><div class="err-num">1</div><div class="err-body"><h4>Claridad</h4><p>Se entiende, está escrito con tus palabras y se conecta con tu proyecto.</p><div class="err-fix">✅ Lo importante no es acertar, es que justifiques con lo visto en clase.</div></div></div>
+  </div>
+  </div>
+</div>
+
+<!-- 24 CIERRE -->
+<div class="slide s-close">
+  <div class="slide-label-center">Semana 3 · Cierre</div>
+  <div class="big-q" style="font-size:clamp(1.4rem,2.8vw,2.3rem);">
+    Antes de pedir más <span class="r">alcance,</span><br>busca dónde se <span class="g">atora el recorrido.</span>
+  </div>
+  <div class="takes">
+    <div class="take"><div class="ti">🧩</div><strong>Segmenta por conducta</strong>Por lo que la gente hace, no por quién es. Dos o tres segmentos, uno prioritario.</div>
+    <div class="take"><div class="ti">🎧</div><strong>Escuchar no es ir</strong>Son dos hábitos distintos. No asumas que tu oyente va a llegar al show.</div>
+    <div class="take"><div class="ti">🚧</div><strong>Cada paso tiene su freno</strong>Conocimiento, interés, prácticas, información y confianza.</div>
+  </div>
+  <div class="next-row">
+    <div>
+      <div class="nw-l">👀 Próxima semana · Sábado 19 de diciembre · Pregrabada</div>
+      <div class="nw-t">Semana 4: Referentes y diagnóstico del entorno · Foro 2</div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /deck -->
+<div class="nav">
+  <button class="nav-btn" id="prev">← Anterior</button>
+  <div class="slide-counter" id="counter">1 / 1</div>
+  <button class="nav-btn" id="next">Siguiente →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let cur = 0;
+  function go(n) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(n, total - 1));
+    slides[cur].classList.add('active');
+    document.getElementById('counter').textContent = `${cur+1} / ${total}`;
+    document.getElementById('prog').style.width = `${((cur+1)/total)*100}%`;
+  }
+  document.getElementById('next').onclick = () => go(cur+1);
+  document.getElementById('prev').onclick = () => go(cur-1);
+  document.addEventListener('keydown', e => {
+    if (e.key==='ArrowRight'||e.key==='ArrowDown') go(cur+1);
+    if (e.key==='ArrowLeft'||e.key==='ArrowUp') go(cur-1);
+  });
+  go(0);
+</script>
+
+</body>
+</html>
